@@ -19,3 +19,5 @@ tools/*.exe
 *.sqlite*
 *.db
 
+.clipper-runtime/
+tools/ffmpeg-license/

@@ -2,7 +2,21 @@
 
 Aplicación local para Windows que propone momentos para revisar a partir de cambios en el audio de un stream. No usa cuentas, suscripciones, APIs ni modelos de IA. El análisis de volumen no determina si un momento es divertido: los candidatos necesitan revisión humana.
 
-## Abrir Clipper
+## Inicio rápido en Windows x64
+
+1. Descarga el ZIP de código fuente de la release y descomprímelo en una carpeta donde puedas escribir.
+2. Abre **Abrir-Clipper.cmd**. La primera vez necesita Internet para obtener uv 0.13.17 (Astral), Python 3.15.3, las cuatro dependencias fijadas de PyPI y FFmpeg/FFprobe 9.0.2 Essentials (Gyan).
+3. Después abre el mismo archivo para iniciar Clipper sin Internet. No necesita Python instalado previamente, permisos de administrador ni cambiar PATH. Se guardan las herramientas en .clipper-runtime y tools, dentro de la carpeta; no compartas esos directorios ni tus grabaciones.
+4. Para mover la instalación, cierra Clipper y mueve **toda** la carpeta. El preparador reconstruye el entorno local desde la caché cuando detecta el cambio de ruta. Si la caché se perdió, realiza una reparación en línea con `powershell -NoProfile -ExecutionPolicy Bypass -File .\Preparar-Clipper.ps1 -RepairOnline` desde la carpeta del proyecto.
+
+El lanzador usa una política de ejecución limitada a su propio proceso para ejecutar el script local; no cambia la política permanente de Windows. El código de preparación es visible y verifica SHA-256 de los ZIP de uv y FFmpeg y los hashes de los paquetes de PyPI; uv verifica las descargas de Python. No distribuimos los binarios de terceros en GitHub. La descarga original de FFmpeg conserva su licencia y se extraen sus avisos a tools/ffmpeg-license. Las licencias de los paquetes están en sus metadatos o en la documentación de sus proveedores.
+
+- [uv / Astral](https://docs.astral.sh/uv/)
+- [Python administrado por uv](https://docs.astral.sh/uv/guides/install-python/)
+- [PyPI](https://pypi.org/)
+- [FFmpeg para Windows (Gyan)](https://www.gyan.dev/ffmpeg/builds/)
+
+## Preparación manual para desarrollo
 
 Haz doble clic en **iniciar.cmd** dentro de la carpeta donde descomprimiste el proyecto.
 
@@ -110,7 +124,7 @@ Referencias técnicas: [Qt Multimedia](https://doc.qt.io/qtforpython-6/PySide6/Q
 
 ## Estado de la publicación
 
-Pre-release de código fuente: no incluye .venv, ejecutables precompilados, dependencias de terceros ni grabaciones o proyectos del autor. Instala Python 3.15.3 y las dependencias especificadas en esta guía desde sus proveedores oficiales. FFmpeg y FFprobe se instalan por separado o se colocan en tools. Las 43 pruebas del código renombrado pasaron en Python 3.15.3. El ejecutable renombrado arrancó correctamente en una carpeta aislada, con su propio Python y herramientas FFmpeg/FFprobe locales. La distribución pública de binarios aún requiere revisión de licencias.
+Pre-release de código fuente: no incluye .venv, ejecutables precompilados, dependencias de terceros ni grabaciones o proyectos del autor. El lanzador los obtiene desde sus proveedores oficiales al primer arranque, o puedes prepararlos manualmente siguiendo esta guía. Las 43 pruebas del código renombrado pasaron en Python 3.15.3. El ejecutable renombrado arrancó correctamente en una carpeta aislada, con su propio Python y herramientas FFmpeg/FFprobe locales. La distribución pública de binarios aún requiere revisión de licencias.
 
 ## Dependencias de terceros
 

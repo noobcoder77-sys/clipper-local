@@ -64,3 +64,13 @@ Falta validar con las grabaciones reales del creador: 1080p60 de varias horas, u
 - pip check: sin incompatibilidades.
 - pytest: 43 pruebas aprobadas en 21.16 segundos. Se probaron archivos sintéticos, sin usar grabaciones privadas.
 - La compilación histórica se copió a una ubicación aislada y arrancó con PATH restringido; conserva sus dependencias portables. El ejecutable renombrado se compiló con PyInstaller 6.22.3 y se abrió en otra carpeta con PATH restringido y datos vacíos. Se verificó la presencia de Python 3.15, FFmpeg y FFprobe propios y la creación de las carpetas locales. No equivale a pruebas de instalación en otra computadora.
+
+
+## Preparación automática (26 de diciembre de 2026)
+
+- Se descargó y verificó uv, Python, las cuatro dependencias y FFmpeg Essentials desde una carpeta vacía, con PATH limitado a Windows.
+- Se comprobó la preparación posterior sin conexión. La aplicación arrancó con el entorno local.
+- La demo sintética detectó tres candidatos, guardó y reabrió el proyecto, exportó un MP4 preciso de 10.432 s y un MKV rápido de 25.216 s.
+- Al mover la carpeta completa, el entorno se reconstruyó a partir de sus propios archivos y caché con uv en modo sin conexión. Se verificaron las importaciones de NumPy y PySide6 en la nueva ruta.
+- No se usaron grabaciones ni datos privados. Falta validar la preparación en otra PC limpia y compatibilidad con otros códecs.
+- Revalidación con Windows PowerShell 5.1: detección automática de carpeta trasladada, reconstrucción con caché local y verificación correcta sin Internet.
