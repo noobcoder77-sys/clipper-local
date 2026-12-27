@@ -49,7 +49,7 @@ Los scripts dirigen TEMP, TMP y cachés de Python a `temp` dentro del proyecto. 
 
 ## Preparación en otro equipo
 
-Requiere Windows de 64 bits, Python 3.12 y FFmpeg/FFprobe con libx264 y AAC. Comprueba primero `python --version`, `ffmpeg -version` y `ffprobe -version`. Si Python no está en PATH, utiliza la ruta de un intérprete existente.
+Requiere Windows de 64 bits, Python 3.15.3 (3.12.14 en la validación histórica) y FFmpeg/FFprobe con libx264 y AAC. Comprueba primero `python --version`, `ffmpeg -version` y `ffprobe -version`. Si Python no está en PATH, utiliza la ruta de un intérprete existente.
 
 Desde PowerShell, situado en la carpeta del proyecto:
 
@@ -110,7 +110,7 @@ Referencias técnicas: [Qt Multimedia](https://doc.qt.io/qtforpython-6/PySide6/Q
 
 ## Estado de la publicación
 
-Pre-release de código fuente: no incluye .venv, ejecutables precompilados, dependencias de terceros ni grabaciones o proyectos del autor. Instala Python 3.12 y las dependencias especificadas en esta guía desde sus proveedores oficiales. FFmpeg y FFprobe se instalan por separado o se colocan en tools. La compilación renombrada todavía debe validarse; el ejecutable histórico arrancó en una carpeta aislada.
+Pre-release de código fuente: no incluye .venv, ejecutables precompilados, dependencias de terceros ni grabaciones o proyectos del autor. Instala Python 3.15.3 y las dependencias especificadas en esta guía desde sus proveedores oficiales. FFmpeg y FFprobe se instalan por separado o se colocan en tools. Las 43 pruebas del código renombrado pasaron en Python 3.15.3. El ejecutable renombrado arrancó correctamente en una carpeta aislada, con su propio Python y herramientas FFmpeg/FFprobe locales. La distribución pública de binarios aún requiere revisión de licencias.
 
 ## Dependencias de terceros
 

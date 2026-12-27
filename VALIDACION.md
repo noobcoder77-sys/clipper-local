@@ -1,6 +1,6 @@
 # Validación de Clipper Local v0.1
 
-> Informe histórico de la versión original del 30 de octubre. El cambio de marca posterior no altera el motor, pero la compilación renombrada aún no ha sido probada.
+> Informe histórico de la versión original del 30 de octubre. El motor conserva su implementación. Consulta al final la validación de la versión renombrada.
 
 Fecha: 30 de octubre de 2026. Windows 11 de 64 bits, Python 3.12.14, PySide6 6.12.0, NumPy 2.5.4 y FFmpeg/FFprobe 9.0.2 existentes en el equipo.
 
@@ -57,3 +57,10 @@ Falta validar con las grabaciones reales del creador: 1080p60 de varias horas, u
 - Resolución de FFmpeg/FFprobe conservada durante la sesión para evitar búsquedas repetidas en PATH.
 - Respeto de silencios iniciales, conservación de estéreo en fase opuesta y liberación del reproductor al cerrar.
 - Exclusión de una `icuuc.dll` incompatible recogida por PyInstaller desde PATH. El ejecutable usa la API ICU de Windows 11 y pudo abrir su ventana y leer la demo tras esta corrección.
+
+## Revalidación de Clipper Local (26 de diciembre de 2026)
+
+- Entorno independiente, Python 3.15.3, PySide6 6.12.0 y NumPy 2.5.4.
+- pip check: sin incompatibilidades.
+- pytest: 43 pruebas aprobadas en 21.16 segundos. Se probaron archivos sintéticos, sin usar grabaciones privadas.
+- La compilación histórica se copió a una ubicación aislada y arrancó con PATH restringido; conserva sus dependencias portables. El ejecutable renombrado se compiló con PyInstaller 6.22.3 y se abrió en otra carpeta con PATH restringido y datos vacíos. Se verificó la presencia de Python 3.15, FFmpeg y FFprobe propios y la creación de las carpetas locales. No equivale a pruebas de instalación en otra computadora.
