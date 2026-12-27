@@ -119,3 +119,7 @@ Pre-release de código fuente: no incluye .venv, ejecutables precompilados, depe
 - [FFmpeg / FFprobe](https://ffmpeg.org/download.html): revisar licencia de la compilación adquirida ([información de licencias](https://ffmpeg.org/legal.html)).
 
 No se redistribuyen estos binarios en este repositorio. Toda futura distribución portable requerirá revisión de los avisos y obligaciones de las versiones incluidas.
+
+## Licencia
+
+Copyright (C) 2026 noobcoder77-sys. El código propio de Clipper Local se distribuye bajo GNU General Public License v3.0 (GPL-3.0-only). Consulta [LICENSE](LICENSE). Las dependencias externas conservan sus licencias originales.
