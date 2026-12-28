@@ -2,7 +2,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, QTimer, Slot
-from PySide6.QtGui import QAction, QColor, QKeySequence
+from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import (QAbstractItemView, QAbstractSlider, QComboBox,
@@ -16,6 +16,7 @@ from app.core.export import export_clip
 from app.core.media import probe
 from app.core.models import Candidate, DetectionSettings, Project
 from app.core.projects import load_project, save_project
+from app.identity import DISPLAY_NAME, ICON_PATH, PROJECT_FILTER, VERSION_LABEL
 from . import theme
 from .widgets import CandidateTable, Combo, ElidedLabel, NumberSpin, SecondsSpin, Timeline
 from .workers import Worker
@@ -66,7 +67,7 @@ class MainWindow(QMainWindow):
         self.review_segment = False
         self.close_after_cancel = False
         self.analyzed = False
-        self.setWindowTitle("Clipper Local · v0.1")
+        self.setWindowTitle(f"{DISPLAY_NAME} · {VERSION_LABEL}")
         self.resize(1360, 850)
         self.setMinimumSize(1000, 520)
         self.setAcceptDrops(True)
@@ -121,8 +122,15 @@ class MainWindow(QMainWindow):
             control.valueChanged.connect(self.trim_changed)
 
     def _build_brand(self):
-        """Punto neutro para la identidad: devuelve cualquier widget de hasta 32 px de alto."""
-        return self.label("Clipper Local", "brand")
+        brand = QWidget()
+        row = QHBoxLayout(brand)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        mark = QLabel()
+        mark.setPixmap(QIcon(str(ICON_PATH)).pixmap(32, 32))
+        row.addWidget(mark)
+        row.addWidget(self.label(DISPLAY_NAME, "brand"))
+        return brand
 
     def _build_header(self):
         header = QHBoxLayout()
@@ -170,7 +178,7 @@ class MainWindow(QMainWindow):
         layout.addSpacing(6)
         layout.addLayout(actions)
         layout.addSpacing(18)
-        for step in ("1. Busca candidatos: Clipper señala los cambios de volumen.",
+        for step in (f"1. Busca candidatos. {DISPLAY_NAME} detecta picos de volumen.",
                      "2. Revisa cada uno, ajusta su inicio y su final, y acepta los que sirvan.",
                      "3. Exporta los aceptados como clips."):
             layout.addWidget(self.label(step, "muted", wrap=True))
@@ -537,7 +545,7 @@ class MainWindow(QMainWindow):
         self.file_name.setText(Path(m.path).name)
         self.file_name.setToolTip(m.path)
         self.metadata.setText(f"{timestamp(m.duration)}, {m.width} × {m.height}, {m.fps:.3f} FPS, {m.codec}, {tracks}")
-        self.search_hint.setText("Clipper compara el volumen con lo que suena alrededor. Es una pista para revisar: no reconoce gritos, risas ni buenos clips."
+        self.search_hint.setText(f"{DISPLAY_NAME} compara el volumen con lo que suena alrededor. Es una pista para revisar: no reconoce gritos, risas ni buenos clips."
                                  if m.audio_tracks else "Esta grabación no tiene audio, así que no hay nada que buscar. Puedes añadir segmentos en Revisar y exportar.")
         self.audio_tracks.blockSignals(True)
         self.audio_tracks.clear()
@@ -808,7 +816,7 @@ class MainWindow(QMainWindow):
         if not self.project or self.busy():
             return False
         suggested = self.project_path or self.root / "projects" / (Path(self.project.media.path).stem+".json")
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar proyecto", str(suggested), "Proyecto Clipper (*.json)", options=QFileDialog.Option.DontConfirmOverwrite)
+        path, _ = QFileDialog.getSaveFileName(self, "Guardar proyecto", str(suggested), PROJECT_FILTER, options=QFileDialog.Option.DontConfirmOverwrite)
         if not path:
             return False
         if not path.lower().endswith(".json"):
@@ -832,7 +840,7 @@ class MainWindow(QMainWindow):
     def open_project(self):
         if self.busy() or not self.may_discard():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", str(self.root / "projects"), "Proyecto Clipper (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "Abrir proyecto", str(self.root / "projects"), PROJECT_FILTER)
         if not path:
             return
         try:

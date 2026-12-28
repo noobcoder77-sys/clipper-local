@@ -3,19 +3,18 @@ from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
-# Grises sin tinte: no alteran la percepción del color del video.
-# El color se reserva para significado: estado del candidato, foco y error.
-BASE = "#1E1E1E"
-RAISED = "#2B2B2B"
-LINE = "#454545"
-CONTROL = "#707070"  # Borde de controles: 3:1 o más sobre BASE.
-TEXT = "#EDEDED"
-MUTED = "#ABABAB"
-DISABLED = "#7D7D7D"
-PRIMARY = "#EDEDED"
-ON_PRIMARY = "#1A1A1A"
-FOCUS = "#6FA8FF"
-SELECTION = "#33445C"
+# El ámbar destaca la acción principal. El foco y los estados tienen colores propios.
+BASE = "#141626"
+RAISED = "#22263A"
+LINE = "#41475D"
+CONTROL = "#787F96"  # Borde de controles: 3:1 o más sobre BASE.
+TEXT = "#FAF8F2"
+MUTED = "#B9BED0"
+DISABLED = "#898FA5"
+PRIMARY = "#FFB546"
+ON_PRIMARY = "#16182C"
+FOCUS = "#91C8FF"
+SELECTION = "#303A57"
 ERROR = "#FF9A8F"
 STATUS = {"aceptado": "#62C78A", "pendiente": "#E0B04A", "descartado": "#B4B4B4"}
 
@@ -68,23 +67,23 @@ QFrame#drop {{ border:2px dashed {CONTROL}; border-radius:10px; }}
 QFrame#drop[over="true"] {{ border-color:{FOCUS}; }}
 
 QPushButton {{ background:{RAISED}; border:1px solid {CONTROL}; border-radius:5px; padding:6px 10px; }}
-QPushButton:hover {{ background:#383838; border-color:{MUTED}; }}
-QPushButton:pressed {{ background:#242424; }}
+QPushButton:hover {{ background:#343951; border-color:{MUTED}; }}
+QPushButton:pressed {{ background:#1B1E30; }}
 QPushButton:focus {{ border-color:{FOCUS}; }}
 QPushButton[primary="true"] {{ background:{PRIMARY}; border-color:{PRIMARY}; color:{ON_PRIMARY}; font-weight:600; }}
-QPushButton[primary="true"]:hover {{ background:#FFFFFF; }}
-QPushButton[primary="true"]:pressed {{ background:#CFCFCF; }}
+QPushButton[primary="true"]:hover {{ background:#FFCC7A; }}
+QPushButton[primary="true"]:pressed {{ background:#EFA238; }}
 QPushButton[primary="true"]:focus {{ border:2px solid {FOCUS}; padding:5px 9px; }}
-QPushButton:disabled, QPushButton[primary="true"]:disabled {{ color:{DISABLED}; background:{BASE}; border-color:#383838; }}
+QPushButton:disabled, QPushButton[primary="true"]:disabled {{ color:{DISABLED}; background:{BASE}; border-color:#343951; }}
 
 QTabWidget::pane {{ border:0; border-top:1px solid {LINE}; }}
 QTabBar::tab {{ color:{MUTED}; padding:8px 14px; border:0; border-bottom:2px solid transparent; }}
 QTabBar::tab:hover {{ color:{TEXT}; }}
-QTabBar::tab:selected {{ color:{TEXT}; font-weight:600; border-bottom-color:{TEXT}; }}
+QTabBar::tab:selected {{ color:{TEXT}; font-weight:600; border-bottom-color:{PRIMARY}; }}
 QTabBar::tab:selected:focus {{ border-bottom-color:{FOCUS}; }}
 QScrollArea {{ border:0; }}
 
-QTableWidget {{ background:{BASE}; alternate-background-color:#242424; border:1px solid {LINE}; border-radius:5px;
+QTableWidget {{ background:{BASE}; alternate-background-color:#1B1E30; border:1px solid {LINE}; border-radius:5px;
     selection-background-color:{SELECTION}; selection-color:{TEXT}; }}
 QTableWidget:focus {{ border-color:{FOCUS}; }}
 QTableWidget::item {{ padding:5px 3px; }}
@@ -101,7 +100,7 @@ QScrollBar::add-page, QScrollBar::sub-page {{ background:transparent; }}
 
 QComboBox, QSpinBox, QDoubleSpinBox {{ background:{RAISED}; border:1px solid {CONTROL}; border-radius:5px; padding:5px; }}
 QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {{ border-color:{FOCUS}; }}
-QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {{ color:{DISABLED}; background:{BASE}; border-color:#383838; }}
+QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {{ color:{DISABLED}; background:{BASE}; border-color:#343951; }}
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ subcontrol-origin:border; width:22px; border:0; background:transparent; }}
 QAbstractSpinBox::up-button {{ subcontrol-position:top right; }}
 QAbstractSpinBox::down-button {{ subcontrol-position:bottom right; }}

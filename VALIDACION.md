@@ -1,4 +1,35 @@
-# Validación de Clipper Local v0.1
+# TomaCut v0.2.0-beta · validación local
+
+Windows x64, Python 3.15.3, PySide6 6.12.0, NumPy 2.5.4 y FFmpeg/FFprobe 9.0.2. La aplicación combina la interfaz de 863d814 con la marca aprobada de 86e6179. El motor conserva el comportamiento anterior. En app/core solo cambia el texto de identificación de un proyecto inválido.
+
+## Instalación y compatibilidad
+
+- ZIP ligero extraído en carpeta nueva con espacios y acento. Abrir-TomaCut.cmd preparó el entorno desde Internet y abrió la ventana «TomaCut · v0.2.0-beta». El PATH de la prueba solo incluía Windows. No se usaron las herramientas del proyecto original.
+- Segundo inicio desde Abrir-Clipper.cmd y traslado de la carpeta completa a otra ruta con acento. UV_OFFLINE=1 y proxies HTTP y HTTPS dirigidos a un puerto local sin servicio para la prueba. El equipo siguió conectado. Se reutilizó la caché, se verificaron los paquetes y se abrió la ventana sin otra descarga observada. El proyecto sintético resolvió el vídeo en la ruta nueva.
+- Se generó un JSON sintético con una copia de las fuentes anteriores (7af44ea), se leyó y guardó como copia en la beta y se volvió a leer con el código anterior. No se usaron proyectos ni grabaciones personales.
+- Los archivos de Windows conservan sus nombres compatibles. La versión visible y el código coinciden. No se distribuye un ejecutable compilado.
+
+## Pruebas y resultados
+
+- 49 pruebas aprobadas en 23,72 s con pytest 9.2.0 instalado en un destino temporal separado. Se ejecutaron las 47 existentes más dos sobre título, cabecera y tamaños del ICO. Para repetir en desarrollo usar probar.cmd con la .venv preparada.
+- tools/crear_demo.py y tools/verificar_demo.py generaron tres candidatos, guardaron y reabrieron el proyecto y verificaron un MP4 preciso de 10,432 s y un MKV rápido de 25,216 s.
+- tools/capturar_ui.py recorrió seis estados en tres tamaños con Qt para Windows. La ventana mínima de 1000 × 520 alojó contenido de hasta 950 × 412. También se probaron 1366 × 768 y 1920 × 1061 (altura limitada por la pantalla). Se exportaron dos MP4 y un MKV. Para una selección de 20 s, el MP4 midió 20,000 s y el MKV 20,224 s. El fotograma se obtiene del reproductor para incluir la superficie nativa en las capturas.
+- El modo offscreen de Qt dibujó glifos vacíos y falló la comprobación de anchura de la lámina. Se repitió el recorrido con la plataforma nativa y se inspeccionaron las capturas de inicio y edición. Las fuentes de la aplicación y los recursos visuales son idénticos en el ensayo y en el ZIP definitivo.
+- Contraste calculado sobre el fondo principal de 16,86 a 1 para el texto crema y 9,67 a 1 para el secundario. El texto del botón naranja alcanza 9,95 a 1.
+
+![Inicio de TomaCut](docs/beta-0.2/inicio.png)
+
+![Revisión de la demo sintética](docs/beta-0.2/edicion.png)
+
+## Límites
+
+No se probaron otros equipos, escalas por monitor, grabaciones privadas o de varias horas, todos los códecs ni una red físicamente desconectada. El nombre no cuenta con verificación de disponibilidad legal. No se construyó un EXE.
+
+## Archivo de pruebas anteriores
+
+Los resultados siguientes corresponden únicamente a versiones anteriores.
+
+### Validación de Clipper Local v0.1
 
 > Informe histórico de la versión original del 30 de octubre. El motor conserva su implementación. Consulta al final la validación de la versión renombrada.
 

@@ -1,5 +1,6 @@
 param([switch]$PrepareOnly,[switch]$RepairOnline)
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $root = $PSScriptRoot
 Set-Location -LiteralPath $root
 $rt = Join-Path $root '.clipper-runtime'
@@ -73,7 +74,7 @@ elseif($state -and $state.root -ne $root -and $state.lock -eq $expected -and
     Write-Host 'Se movio la carpeta. Reparando la ruta con los archivos locales.'
 }
 if(!$complete) {
-    Write-Host 'Clipper Local: preparacion inicial en esta carpeta. Requiere Internet.'
+    if($env:UV_OFFLINE -ne '1') { Write-Host 'TomaCut: preparacion inicial en esta carpeta. Requiere Internet.' }
     Write-Host 'No necesita permisos de administrador, no cambia PATH ni registra Python en Windows.'
     New-Item -ItemType Directory -Force -Path $rt,$download,$tools,(Join-Path $root 'temp') | Out-Null
     $env:TEMP = $env:TMP = Join-Path $root 'temp'
@@ -88,7 +89,7 @@ if(!$complete) {
     $version = & $base --version
     if($LASTEXITCODE -ne 0 -or $version -ne 'Python 3.15.3') { throw 'Version inesperada de Python local.' }
     $resolved = (Resolve-Path -LiteralPath $base).Path
-    if(!$resolved.StartsWith($rt + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Python localizado fuera de la carpeta de Clipper.' }
+    if(!$resolved.StartsWith($rt + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Python localizado fuera de la carpeta de TomaCut.' }
     Run-Checked $uv @('venv','--python',$resolved,'--clear',$envDir)
     Run-Checked $uv @('pip','install','--python',$venvPy,'--index-url','https://pypi.org/simple','--require-hashes','--only-binary',':all:','-r',$lock)
     Run-Checked $uv @('pip','check','--python',$venvPy)
@@ -99,10 +100,10 @@ if(!$complete) {
     Run-Checked (Join-Path $tools 'ffmpeg.exe') @('-version')
     Run-Checked (Join-Path $tools 'ffprobe.exe') @('-version')
     @{root=$root;lock=$expected;python='3.15.3';ffmpeg='9.0.2'} | ConvertTo-Json | Set-Content -LiteralPath $ready -Encoding UTF8
-    Write-Host 'Preparacion completa. En adelante no se requiere Internet para usar Clipper.'
+    Write-Host 'Preparacion completa. En adelante no se requiere Internet para usar TomaCut.'
 }
 $env:CLIPPER_FFMPEG = Join-Path $tools 'ffmpeg.exe'
 $env:CLIPPER_FFPROBE = Join-Path $tools 'ffprobe.exe'
 if(!$PrepareOnly) {
     Start-Process -FilePath $venvGui -ArgumentList '-m','app' -WorkingDirectory $root -WindowStyle Normal
-} else { Write-Host 'Clipper Local listo para inicio.' }
+} else { Write-Host 'TomaCut listo para inicio.' }

@@ -1,2 +1,2 @@
-"""Clipper Local: herramientas locales para revisar streams."""
-__version__ = "0.1.0"
+"""TomaCut: herramientas locales para revisar streams."""
+__version__ = "0.2.0-beta"

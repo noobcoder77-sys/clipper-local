@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import uuid
 
+from app.identity import DISPLAY_NAME
 from .models import AudioTrack, Candidate, DetectionSettings, MediaInfo, Project
 
 
@@ -64,4 +65,4 @@ def load_project(path):
                        (signature["size"] != source.stat().st_size or signature["mtime_ns"] != source.stat().st_mtime_ns))
         return project, changed
     except (KeyError, TypeError, OverflowError, json.JSONDecodeError) as exc:
-        raise ValueError("El archivo no es un proyecto Clipper válido.") from exc
+        raise ValueError(f"El archivo no es un proyecto {DISPLAY_NAME} válido.") from exc
