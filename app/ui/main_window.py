@@ -2,13 +2,13 @@ from copy import deepcopy
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, QTimer, Slot
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFileDialog,
-    QFormLayout, QFrame, QHBoxLayout, QHeaderView, QLabel, QMainWindow, QMessageBox,
-    QPushButton, QProgressBar, QSlider, QSpinBox, QSplitter, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QAbstractSlider, QComboBox,
+    QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMainWindow, QMessageBox,
+    QPushButton, QProgressBar, QScrollArea, QSlider, QSplitter, QStackedWidget,
+    QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from app.core.audio import analyze_audio
 from app.core.detection import detect_candidates
@@ -16,7 +16,24 @@ from app.core.export import export_clip
 from app.core.media import probe
 from app.core.models import Candidate, DetectionSettings, Project
 from app.core.projects import load_project, save_project
+from . import theme
+from .widgets import CandidateTable, Combo, ElidedLabel, NumberSpin, SecondsSpin, Timeline
 from .workers import Worker
+
+SEARCH_TAB, REVIEW_TAB = 0, 1
+MODE_NOTES = {
+    "preciso": "Corta en el fotograma elegido y recodifica. Sirve para redes sociales.",
+    "rapido": "Copia sin recodificar. El corte depende de los fotogramas clave y puede incluir tiempo adicional.",
+}
+
+
+def set_flag(widget, name, value):
+    """Cambia una propiedad usada por la hoja de estilo y la vuelve a aplicar."""
+    if widget.property(name) != value:
+        widget.setProperty(name, value)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+        widget.update()
 
 
 def timestamp(seconds):
@@ -48,184 +65,50 @@ class MainWindow(QMainWindow):
         self.current_id = None
         self.review_segment = False
         self.close_after_cancel = False
+        self.analyzed = False
         self.setWindowTitle("Clipper Local · v0.1")
         self.resize(1360, 850)
-        self.setMinimumSize(1060, 720)
+        self.setMinimumSize(1000, 520)
         self.setAcceptDrops(True)
         self._build_ui()
         self._build_player()
-        self._set_style()
+        self.setStyleSheet(theme.STYLE)
         self._update_enabled()
 
-    def button(self, text, slot, primary=False):
+    def button(self, text, slot, primary=False, icon=None, key=None, tip=None):
         button = QPushButton(text)
         button.clicked.connect(slot)
-        if primary:
-            button.setObjectName("primary")
+        button.setProperty("primary", primary)
+        if icon:
+            button.setIcon(theme.icon(icon, theme.ON_PRIMARY if primary else theme.TEXT))
+        if key:
+            button.setShortcut(QKeySequence(key))
+        if tip:
+            button.setToolTip(f"{tip} ({key})" if key else tip)
         return button
+
+    def label(self, text, name=None, buddy=None, wrap=False):
+        label = QLabel(text)
+        label.setWordWrap(wrap)
+        if name:
+            label.setObjectName(name)
+        if buddy:
+            label.setBuddy(buddy)
+            buddy.setAccessibleName(text)
+        return label
 
     def _build_ui(self):
         base = QWidget()
         self.setCentralWidget(base)
         layout = QVBoxLayout(base)
-        layout.setContentsMargins(22, 18, 22, 18)
-        header = QHBoxLayout()
-        brand = QLabel("<span style='color:#ad9aff'>Clipper</span> Local <small>v0.1</small>")
-        brand.setObjectName("brand")
-        header.addWidget(brand)
-        header.addStretch()
-        self.import_button = self.button("＋ Importar video", self.import_dialog, True)
-        self.open_button = self.button("Abrir proyecto", self.open_project)
-        self.save_button = self.button("Guardar proyecto", self.save)
-        for b in (self.import_button, self.open_button, self.save_button):
-            header.addWidget(b)
-        layout.addLayout(header)
-        subtitle = QLabel("Encuentra cambios sonoros. Revisa el contexto. Elige tus mejores momentos.")
-        subtitle.setObjectName("muted")
-        layout.addWidget(subtitle)
-        self.metadata = QLabel("Arrastra una grabación MP4, MKV o MOV aquí para comenzar.")
-        self.metadata.setWordWrap(True)
-        self.metadata.setTextFormat(Qt.TextFormat.PlainText)
-        self.metadata.setObjectName("metadata")
-        layout.addWidget(self.metadata)
-
-        split = QSplitter(Qt.Orientation.Horizontal)
-        layout.addWidget(split, 1)
-        left = QWidget()
-        left_layout = QVBoxLayout(left)
-        left_layout.setContentsMargins(0, 0, 12, 0)
-        self.video = QVideoWidget()
-        self.video.setMinimumHeight(210)
-        left_layout.addWidget(self.video, 1)
-        self.position_label = QLabel("00:00:00.000 / 00:00:00.000")
-        left_layout.addWidget(self.position_label)
-        self.timeline = QSlider(Qt.Orientation.Horizontal)
-        self.timeline.setRange(0, 0)
-        self.timeline.sliderMoved.connect(self.seek)
-        left_layout.addWidget(self.timeline)
-        playback = QHBoxLayout()
-        self.back_button = self.button("−5 s", lambda: self.seek(self.player.position()-5000))
-        self.play_button = self.button("▶ Reproducir", self.toggle_play, True)
-        self.forward_button = self.button("+5 s", lambda: self.seek(self.player.position()+5000))
-        for b in (self.back_button, self.play_button, self.forward_button):
-            playback.addWidget(b)
-        playback.addWidget(QLabel("Volumen"))
-        self.volume = QSlider(Qt.Orientation.Horizontal)
-        self.volume.setRange(0, 100)
-        self.volume.setValue(70)
-        self.volume.setMaximumWidth(90)
-        playback.addWidget(self.volume)
-        left_layout.addLayout(playback)
-
-        title = QLabel("ANÁLISIS DE AUDIO")
-        title.setObjectName("section")
-        left_layout.addWidget(title)
-        controls = QFormLayout()
-        self.audio_tracks = QComboBox()
-        self.audio_tracks.currentIndexChanged.connect(self.track_changed)
-        controls.addRow("Pista de audio", self.audio_tracks)
-        self.sensitivity = QSlider(Qt.Orientation.Horizontal)
-        self.sensitivity.setRange(1, 100)
-        self.sensitivity.setValue(50)
-        self.sensitivity_label = QLabel("50")
-        self.sensitivity.valueChanged.connect(lambda n: self.sensitivity_label.setText(str(n)))
-        sensitivity_row = QHBoxLayout()
-        sensitivity_row.addWidget(self.sensitivity)
-        sensitivity_row.addWidget(self.sensitivity_label)
-        controls.addRow("Sensibilidad", sensitivity_row)
-        margins = QHBoxLayout()
-        self.before = self.seconds_input(15, 0, 300)
-        self.after = self.seconds_input(10, 0.1, 300)
-        margins.addWidget(QLabel("Antes"))
-        margins.addWidget(self.before)
-        margins.addWidget(QLabel("Después"))
-        margins.addWidget(self.after)
-        controls.addRow("Contexto (segundos)", margins)
-        self.limit = QSpinBox()
-        self.limit.setRange(1, 1000)
-        self.limit.setValue(100)
-        controls.addRow("Máximo de candidatos", self.limit)
-        left_layout.addLayout(controls)
-        self.analyze_button = self.button("Buscar candidatos", self.analyze, True)
-        left_layout.addWidget(self.analyze_button)
-        hint = QLabel("La intensidad es una pista para revisar: no identifica por sí sola gritos, risas ni buenos clips.")
-        hint.setWordWrap(True)
-        hint.setObjectName("muted")
-        left_layout.addWidget(hint)
-
-        right = QWidget()
-        right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(12, 0, 0, 0)
-        row = QHBoxLayout()
-        self.count = QLabel("CANDIDATOS · 0")
-        self.count.setObjectName("section")
-        row.addWidget(self.count)
-        row.addStretch()
-        self.manual_button = self.button("＋ Manual", self.add_manual)
-        row.addWidget(self.manual_button)
-        right_layout.addLayout(row)
-        self.table = QTableWidget(0, 7)
-        self.table.setHorizontalHeaderLabels(["N.º", "Inicio", "Final", "Duración", "Intensidad", "Estado", "ID"])
-        self.table.hideColumn(6)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setSortingEnabled(True)
-        self.table.itemSelectionChanged.connect(self.select_candidate)
-        right_layout.addWidget(self.table, 1)
-        states = QHBoxLayout()
-        self.accept_button = self.button("✓ Aceptar", lambda: self.set_status("aceptado"))
-        self.reject_button = self.button("Descartar", lambda: self.set_status("descartado"))
-        self.pending_button = self.button("Pendiente", lambda: self.set_status("pendiente"))
-        for b in (self.accept_button, self.reject_button, self.pending_button):
-            states.addWidget(b)
-        right_layout.addLayout(states)
-        edit = QHBoxLayout()
-        self.start = self.seconds_input(0)
-        self.end = self.seconds_input(1)
-        edit.addWidget(QLabel("Inicio (s)"))
-        edit.addWidget(self.start)
-        edit.addWidget(QLabel("Final (s)"))
-        edit.addWidget(self.end)
-        self.apply_button = self.button("Aplicar", self.apply_trim)
-        edit.addWidget(self.apply_button)
-        right_layout.addLayout(edit)
-        marks = QHBoxLayout()
-        self.mark_start = self.button("Usar posición como inicio", lambda: self.start.setValue(self.player.position()/1000))
-        self.mark_end = self.button("Usar posición como final", lambda: self.end.setValue(self.player.position()/1000))
-        marks.addWidget(self.mark_start)
-        marks.addWidget(self.mark_end)
-        right_layout.addLayout(marks)
-        self.mode = QComboBox()
-        self.mode.addItem("Preciso · MP4 · H.264 / AAC · calidad alta", "preciso")
-        self.mode.addItem("Rápido · MKV · copiar flujos", "rapido")
-        right_layout.addWidget(self.mode)
-        note = QLabel("Rápido: el corte depende de los fotogramas clave y puede incluir tiempo adicional. Se exporta la pista elegida.")
-        note.setWordWrap(True)
-        note.setObjectName("muted")
-        right_layout.addWidget(note)
-        export_row = QHBoxLayout()
-        self.export_selected = self.button("Exportar selección", lambda: self.export(False), True)
-        self.export_accepted = self.button("Exportar aceptados", lambda: self.export(True))
-        export_row.addWidget(self.export_selected)
-        export_row.addWidget(self.export_accepted)
-        right_layout.addLayout(export_row)
-        split.addWidget(left)
-        split.addWidget(right)
-        split.setSizes([600, 700])
-        footer = QHBoxLayout()
-        self.status = QLabel("Listo · procesamiento local")
-        self.status.setTextFormat(Qt.TextFormat.PlainText)
-        self.progress = QProgressBar()
-        self.progress.setMaximumWidth(220)
-        self.cancel_button = self.button("Cancelar", self.cancel_job)
-        footer.addWidget(self.status, 1)
-        footer.addWidget(self.progress)
-        footer.addWidget(self.cancel_button)
-        layout.addLayout(footer)
+        layout.setContentsMargins(16, 12, 16, 8)
+        layout.setSpacing(10)
+        layout.addLayout(self._build_header())
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self._build_empty())
+        self.pages.addWidget(self._build_workspace())
+        layout.addWidget(self.pages, 1)
+        layout.addLayout(self._build_footer())
         for key, slot in ((QKeySequence.StandardKey.Open, self.import_dialog),
                           (QKeySequence.StandardKey.Save, self.save)):
             action = QAction(self)
@@ -234,9 +117,279 @@ class MainWindow(QMainWindow):
             self.addAction(action)
         for control in (self.sensitivity, self.before, self.after, self.limit):
             control.valueChanged.connect(self.settings_changed)
+        for control in (self.start, self.end):
+            control.valueChanged.connect(self.trim_changed)
+
+    def _build_brand(self):
+        """Punto neutro para la identidad: devuelve cualquier widget de hasta 32 px de alto."""
+        return self.label("Clipper Local", "brand")
+
+    def _build_header(self):
+        header = QHBoxLayout()
+        header.setSpacing(8)
+        header.addWidget(self._build_brand())
+        header.addSpacing(16)
+        source = QVBoxLayout()
+        source.setSpacing(0)
+        self.file_name = ElidedLabel()
+        self.file_name.setObjectName("strong")
+        self.metadata = ElidedLabel()
+        self.metadata.setObjectName("muted")
+        source.addWidget(self.file_name)
+        source.addWidget(self.metadata)
+        header.addLayout(source, 1)
+        self.import_button = self.button("Importar video", self.import_dialog, icon="import", tip="Importar una grabación (Ctrl+O)")
+        self.open_button = self.button("Abrir proyecto", self.open_project, icon="open")
+        self.save_button = self.button("Guardar proyecto", self.save, icon="save", tip="Guardar el proyecto (Ctrl+S)")
+        for b in (self.import_button, self.open_button, self.save_button):
+            header.addWidget(b)
+        return header
+
+    def _build_empty(self):
+        self.empty = QFrame()
+        self.empty.setObjectName("drop")
+        column = QWidget()
+        column.setMaximumWidth(660)
+        centered = QHBoxLayout(self.empty)
+        centered.setContentsMargins(48, 24, 48, 24)
+        centered.addStretch(1)
+        centered.addWidget(column, 100)
+        centered.addStretch(1)
+        layout = QVBoxLayout(column)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+        layout.addStretch()
+        layout.addWidget(self.label("Suelta aquí la grabación de tu stream", "title", wrap=True))
+        layout.addWidget(self.label("MP4, MKV o MOV. El video se lee desde donde está: no se copia, no se modifica y no sale de esta PC.", "muted", wrap=True))
+        actions = QHBoxLayout()
+        self.empty_import = self.button("Importar video", self.import_dialog, True, "import")
+        self.empty_open = self.button("Abrir proyecto", self.open_project, icon="open")
+        actions.addWidget(self.empty_import)
+        actions.addWidget(self.empty_open)
+        actions.addStretch()
+        layout.addSpacing(6)
+        layout.addLayout(actions)
+        layout.addSpacing(18)
+        for step in ("1. Busca candidatos: Clipper señala los cambios de volumen.",
+                     "2. Revisa cada uno, ajusta su inicio y su final, y acepta los que sirvan.",
+                     "3. Exporta los aceptados como clips."):
+            layout.addWidget(self.label(step, "muted", wrap=True))
+        layout.addStretch()
+        return self.empty
+
+    def _build_workspace(self):
+        split = QSplitter(Qt.Orientation.Horizontal)
+        split.setChildrenCollapsible(False)
+        split.setHandleWidth(1)
+        split.addWidget(self._build_preview())
+        self.tabs = QTabWidget()
+        self.tabs.setMinimumWidth(380)
+        self.tabs.addTab(self._build_search(), "Buscar")
+        self.tabs.addTab(self._build_review(), "Revisar y exportar")
+        side = QWidget()
+        side_layout = QVBoxLayout(side)
+        side_layout.setContentsMargins(12, 0, 0, 0)
+        side_layout.addWidget(self.tabs)
+        split.addWidget(side)
+        split.setStretchFactor(0, 1)
+        split.setStretchFactor(1, 0)
+        split.setSizes([790, 550])
+        return split
+
+    def _build_preview(self):
+        left = QWidget()
+        left_layout = QVBoxLayout(left)
+        left_layout.setContentsMargins(0, 0, 12, 0)
+        left_layout.setSpacing(8)
+        self.video = QVideoWidget()
+        self.video.setMinimumHeight(160)
+        left_layout.addWidget(self.video, 1)
+        self.timeline = Timeline()
+        self.timeline.setRange(0, 0)
+        self.timeline.sliderMoved.connect(self.seek)
+        self.timeline.actionTriggered.connect(self.timeline_key)
+        left_layout.addWidget(self.timeline)
+
+        playback = QHBoxLayout()
+        self.back_button = self.button("5 s", lambda: self.seek(self.player.position()-5000), icon="back", key="J", tip="Retroceder 5 segundos")
+        self.back_button.setAccessibleName("Retroceder 5 segundos")
+        self.play_button = self.button("Reproducir", self.toggle_play, icon="play", key="K", tip="Reproducir o pausar")
+        self.forward_button = self.button("5 s", lambda: self.seek(self.player.position()+5000), icon="forward", key="L", tip="Avanzar 5 segundos")
+        self.forward_button.setAccessibleName("Avanzar 5 segundos")
+        for b in (self.back_button, self.play_button, self.forward_button):
+            playback.addWidget(b)
+        self.position_label = QLabel("00:00:00.000 / 00:00:00.000")
+        playback.addWidget(self.position_label)
+        playback.addStretch()
+        speaker = QLabel()
+        speaker.setPixmap(theme.icon("volume", theme.MUTED).pixmap(18, 18))
+        playback.addWidget(speaker)
+        self.volume = QSlider(Qt.Orientation.Horizontal)
+        self.volume.setRange(0, 100)
+        self.volume.setValue(70)
+        self.volume.setMinimumWidth(50)
+        self.volume.setMaximumWidth(100)
+        self.volume.setAccessibleName("Volumen")
+        self.volume.setToolTip("Volumen de la vista previa")
+        playback.addWidget(self.volume)
+        left_layout.addLayout(playback)
+
+        # El corte vive junto al reproductor: se marca mirando el video.
+        trim = QHBoxLayout()
+        self.start = self.seconds_input(0)
+        self.end = self.seconds_input(1)
+        self.mark_start = self.button("Inicio aquí", lambda: self.start.setValue(self.player.position()/1000), icon="mark_start", key="I", tip="Usar la posición actual como inicio")
+        self.mark_end = self.button("Final aquí", lambda: self.end.setValue(self.player.position()/1000), icon="mark_end", key="O", tip="Usar la posición actual como final")
+        self.apply_button = self.button("Aplicar", self.apply_trim, tip="Guardar el inicio y el final en el candidato")
+        for spin, name in ((self.start, "Inicio en segundos"), (self.end, "Final en segundos")):
+            spin.setAccessibleName(name)
+            spin.setToolTip(f"{name} desde el comienzo de la grabación")
+            spin.setSuffix(" s")
+            spin.setMinimumWidth(108)
+        for widget in (self.mark_start, self.start, self.mark_end, self.end):
+            trim.addWidget(widget)
+        trim.addStretch()
+        trim.addWidget(self.apply_button)
+        left_layout.addLayout(trim)
+        return left
+
+    def _build_search(self):
+        page = QWidget()
+        form = QVBoxLayout(page)
+        form.setContentsMargins(0, 14, 0, 0)
+        form.setSpacing(6)
+        self.audio_tracks = Combo()
+        self.audio_tracks.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.audio_tracks.setMinimumContentsLength(12)
+        self.audio_tracks.currentIndexChanged.connect(self.track_changed)
+        form.addWidget(self.label("Pista de audio", buddy=self.audio_tracks))
+        form.addWidget(self.audio_tracks)
+        form.addSpacing(8)
+
+        self.sensitivity = QSlider(Qt.Orientation.Horizontal)
+        self.sensitivity.setRange(1, 100)
+        self.sensitivity.setValue(50)
+        self.sensitivity_label = QLabel("50")
+        self.sensitivity.valueChanged.connect(lambda n: self.sensitivity_label.setText(str(n)))
+        row = QHBoxLayout()
+        row.addWidget(self.label("Sensibilidad", buddy=self.sensitivity))
+        row.addStretch()
+        row.addWidget(self.sensitivity_label)
+        form.addLayout(row)
+        form.addWidget(self.sensitivity)
+        form.addWidget(self.label("Más alta encuentra cambios menores y también más falsos positivos.", "muted", wrap=True))
+        form.addSpacing(8)
+
+        self.before = self.seconds_input(15, 0, 300)
+        self.after = self.seconds_input(10, 0.1, 300)
+        self.limit = NumberSpin()
+        self.limit.setRange(1, 1000)
+        self.limit.setValue(100)
+        row = QHBoxLayout()
+        for text, control in (("Segundos antes", self.before), ("Segundos después", self.after), ("Máximo de candidatos", self.limit)):
+            column = QVBoxLayout()
+            column.setSpacing(4)
+            column.addWidget(self.label(text, buddy=control))
+            column.addWidget(control)
+            row.addLayout(column, 1)
+        form.addLayout(row)
+        form.addSpacing(14)
+        self.analyze_button = self.button("Buscar candidatos", self.analyze, True, "search")
+        form.addWidget(self.analyze_button)
+        self.search_hint = self.label("", "muted", wrap=True)
+        form.addWidget(self.search_hint)
+        form.addStretch()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(page)
+        return scroll
+
+    def _build_review(self):
+        right = QWidget()
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(0, 10, 0, 0)
+        right_layout.setSpacing(8)
+        row = QHBoxLayout()
+        self.count = QLabel()
+        self.count.setObjectName("strong")
+        row.addWidget(self.count)
+        row.addStretch()
+        self.manual_button = self.button("Añadir manual", self.add_manual, icon="add", tip="Crear un segmento desde la posición actual")
+        row.addWidget(self.manual_button)
+        right_layout.addLayout(row)
+        self.table = CandidateTable(0, 7)
+        self.table.setAccessibleName("Candidatos")
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setHorizontalHeaderLabels(["N.º", "Inicio", "Final", "Duración", "Intensidad", "Estado", "ID"])
+        self.table.hideColumn(6)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.horizontalHeader().setHighlightSections(False)
+        self.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+        self.table.setSortingEnabled(True)
+        self.table.itemSelectionChanged.connect(self.select_candidate)
+        self.list_empty = self.label("", "muted", wrap=True)
+        self.list_empty.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.list_pages = QStackedWidget()
+        self.list_pages.addWidget(self.list_empty)
+        self.list_pages.addWidget(self.table)
+        right_layout.addWidget(self.list_pages, 1)
+        states = QHBoxLayout()
+        self.accept_button = self.button("Aceptar", lambda: self.set_status("aceptado"), icon="aceptado", key="A", tip="Aceptar la selección")
+        self.reject_button = self.button("Descartar", lambda: self.set_status("descartado"), icon="descartado", key="D", tip="Descartar la selección")
+        self.pending_button = self.button("Pendiente", lambda: self.set_status("pendiente"), icon="pendiente", key="P", tip="Dejar la selección como pendiente")
+        for b in (self.accept_button, self.reject_button, self.pending_button):
+            states.addWidget(b)
+        right_layout.addLayout(states)
+        right_layout.addSpacing(6)
+        self.mode = Combo()
+        self.mode.setAccessibleName("Formato de exportación")
+        self.mode.setToolTip("Los clips llevan la pista de audio elegida en Buscar.")
+        self.mode.addItem("Preciso: MP4, H.264 y AAC", "preciso")
+        self.mode.addItem("Rápido: MKV, sin recodificar", "rapido")
+        right_layout.addWidget(self.mode)
+        self.mode_note = self.label(MODE_NOTES["preciso"], "muted", wrap=True)
+        self.mode.currentIndexChanged.connect(lambda: self.mode_note.setText(MODE_NOTES[self.mode.currentData()]))
+        right_layout.addWidget(self.mode_note)
+        export_row = QHBoxLayout()
+        self.export_selected = self.button("Exportar selección", lambda: self.export(False))
+        self.export_accepted = self.button("Exportar aceptados", lambda: self.export(True), True, "export")
+        export_row.addWidget(self.export_selected)
+        export_row.addWidget(self.export_accepted)
+        right_layout.addLayout(export_row)
+        return right
+
+    def _build_footer(self):
+        footer = QHBoxLayout()
+        self.status = ElidedLabel("Listo. Todo se procesa en esta PC.")
+        self.status.setProperty("kind", "info")
+        self.status.setMinimumHeight(32)
+        self.progress = QProgressBar()
+        self.progress.setFixedWidth(220)
+        self.progress.setAccessibleName("Progreso de la operación")
+        self.cancel_button = self.button("Cancelar", self.cancel_job, icon="descartado")
+        footer.addWidget(self.status, 1)
+        footer.addWidget(self.progress)
+        footer.addWidget(self.cancel_button)
+        return footer
+
+    def say(self, text, kind="info"):
+        self.status.setText(text)
+        set_flag(self.status, "kind", kind)
+
+    def timeline_key(self, action):
+        # sliderMoved sólo cubre el ratón; aquí llegan flechas, Re Pág, Av Pág, Inicio y Fin.
+        if action != QAbstractSlider.SliderAction.SliderMove.value:
+            self.seek(self.timeline.sliderPosition())
 
     def seconds_input(self, value, minimum=0, maximum=10000000):
-        spin = QDoubleSpinBox()
+        spin = SecondsSpin()
         spin.setRange(minimum, maximum)
         spin.setDecimals(3)
         spin.setValue(value)
@@ -250,36 +403,18 @@ class MainWindow(QMainWindow):
         self.player.setAudioOutput(self.audio_output)
         self.player.setVideoOutput(self.video)
         self.player.positionChanged.connect(self.position_changed)
-        self.player.durationChanged.connect(lambda n: self.timeline.setRange(0, min(n, 2147483647)))
-        self.player.playbackStateChanged.connect(lambda s: self.play_button.setText("Ⅱ Pausar" if s == QMediaPlayer.PlaybackState.PlayingState else "▶ Reproducir"))
-        self.player.errorOccurred.connect(lambda error, text: self.status.setText(f"Vista previa: {text}. Prueba un archivo H.264/AAC."))
+        # Al cargar otra fuente llega un 0 transitorio: se conserva la duración ya conocida del proyecto.
+        self.player.durationChanged.connect(lambda n: self.timeline.setRange(0, min(n, 2147483647)) if n else None)
+        self.player.playbackStateChanged.connect(self.playback_changed)
+        self.player.errorOccurred.connect(lambda error, text: self.say(f"No se puede mostrar la vista previa: {text}. Prueba un archivo H.264/AAC.", "error"))
         self.player.tracksChanged.connect(self.sync_preview_audio)
         self.volume.valueChanged.connect(lambda n: self.audio_output.setVolume(n / 100))
 
-    def _set_style(self):
-        self.setStyleSheet("""
-            QMainWindow, QWidget { background:#14151c; color:#e9e8f0; font-family:'Segoe UI'; font-size:12px; }
-            QLabel#brand { font-size:25px; font-weight:700; }
-            QLabel#muted { color:#a9a9ba; font-size:12px; }
-            QLabel#metadata { background:#20222d; border-radius:8px; padding:12px; }
-            QLabel#section { color:#bcb4dd; font-weight:700; padding-top:10px; padding-bottom:4px; }
-            QPushButton { background:#2a2c3a; border:1px solid #3c3e50; border-radius:6px; padding:9px 10px; }
-            QPushButton:hover { background:#39364e; border-color:#9980ef; }
-            QPushButton#primary { background:#7354cc; border-color:#8968df; color:white; font-weight:600; }
-            QPushButton:disabled { color:#656575; background:#23242d; border-color:#2a2c36; }
-            QTableWidget { background:#1b1d27; alternate-background-color:#222431; border:1px solid #363849; border-radius:6px; gridline-color:#303242; }
-            QTableWidget::item { padding:6px; }
-            QTableWidget::item:selected { background:#4d3b7b; }
-            QHeaderView::section { background:#262836; color:#c7c3d8; padding:8px 5px; border:0; }
-            QComboBox, QSpinBox, QDoubleSpinBox { background:#242632; border:1px solid #3b3d4f; padding:6px; border-radius:5px; }
-            QSlider::groove:horizontal { height:5px; background:#343648; border-radius:2px; }
-            QSlider::handle:horizontal { background:#b79af9; width:13px; margin:-5px 0; border-radius:6px; }
-            QProgressBar { background:#262836; border:0; border-radius:4px; text-align:center; min-height:18px; }
-            QProgressBar::chunk { background:#7354cc; border-radius:4px; }
-            QToolTip { background:#292b39; color:#eeeeff; border:1px solid #736292; }
-            QSplitter::handle { background:#30313e; width:2px; }
-        """)
-        self.table.setAlternatingRowColors(True)
+    def playback_changed(self, state):
+        playing = state == QMediaPlayer.PlaybackState.PlayingState
+        self.play_button.setText("Pausar" if playing else "Reproducir")
+        self.play_button.setIcon(theme.icon("pause" if playing else "play"))
+        self.play_button.setShortcut(QKeySequence("K"))  # setText borra el atajo.
 
     def busy(self):
         return self.worker is not None
@@ -287,8 +422,10 @@ class MainWindow(QMainWindow):
     def _update_enabled(self):
         ready = self.project is not None and not self.busy()
         selected = ready and self.current_candidate() is not None
-        for widget in (self.import_button, self.open_button):
+        for widget in (self.import_button, self.open_button, self.empty_import, self.empty_open):
             widget.setEnabled(not self.busy())
+        for widget in (self.import_button, self.open_button, self.save_button):
+            widget.setVisible(self.project is not None)  # Sin grabación, la pantalla inicial ya ofrece esas acciones.
         for widget in (self.save_button, self.manual_button, self.audio_tracks, self.sensitivity,
                        self.before, self.after, self.limit, self.mode, self.table):
             widget.setEnabled(ready)
@@ -300,11 +437,13 @@ class MainWindow(QMainWindow):
         for widget in (self.play_button, self.back_button, self.forward_button, self.timeline):
             widget.setEnabled(self.project is not None)
         self.cancel_button.setEnabled(self.busy())
+        self.cancel_button.setVisible(self.busy())
+        self.progress.setVisible(self.busy())
 
     def run_job(self, action, success):
         if self.busy():
             return
-        self.progress.setValue(0)
+        self.progress.setRange(0, 0)  # Indeterminado hasta el primer porcentaje.
         self.worker = Worker(action, self)
         worker = self.worker
         self.job_success = success
@@ -329,12 +468,13 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def on_job_cancelled(self):
-        self.status.setText("Operación cancelada. Los clips ya terminados se conservan.")
+        self.say("Operación cancelada. Los clips ya terminados se conservan.")
 
     @Slot(int, str)
     def on_progress(self, percent, message):
+        self.progress.setRange(0, 100)
         self.progress.setValue(percent)
-        self.status.setText(message)
+        self.say(message)
 
     @Slot()
     def job_finished(self):
@@ -342,6 +482,8 @@ class MainWindow(QMainWindow):
         self.worker = None
         self.job_success = None
         old.deleteLater()
+        self.progress.setRange(0, 100)
+        self.analyze_button.setText("Buscar candidatos")
         self._update_enabled()
         if self.close_after_cancel:
             self.close_after_cancel = False
@@ -350,10 +492,10 @@ class MainWindow(QMainWindow):
     def cancel_job(self):
         if self.worker:
             self.worker.token.cancel()
-            self.status.setText("Cancelando…")
+            self.say("Cancelando…")
 
     def show_error(self, text):
-        self.status.setText("La operación no pudo completarse.")
+        self.say("La operación no pudo completarse.", "error")
         QMessageBox.warning(self, "No se pudo completar", str(text))
 
     def may_discard(self):
@@ -375,7 +517,7 @@ class MainWindow(QMainWindow):
     def import_media(self, path):
         if self.busy() or not self.may_discard():
             return
-        self.status.setText("Leyendo metadatos…")
+        self.say("Leyendo metadatos…")
         self.run_job(lambda token, progress: probe(path, token), lambda media: self.install_project(Project(media), None))
 
     def install_project(self, project, path):
@@ -390,12 +532,20 @@ class MainWindow(QMainWindow):
         self.current_id = None
         self.review_segment = False
         m = project.media
-        self.metadata.setText(f"{Path(m.path).name}\n{timestamp(m.duration)} · {m.width} × {m.height} · {m.fps:.3f} FPS · {m.codec} · {len(m.audio_tracks)} pista(s) de audio")
-        self.metadata.setToolTip(m.path)
+        self.analyzed = False
+        tracks = {0: "sin audio", 1: "1 pista de audio"}.get(len(m.audio_tracks), f"{len(m.audio_tracks)} pistas de audio")
+        self.file_name.setText(Path(m.path).name)
+        self.file_name.setToolTip(m.path)
+        self.metadata.setText(f"{timestamp(m.duration)}, {m.width} × {m.height}, {m.fps:.3f} FPS, {m.codec}, {tracks}")
+        self.search_hint.setText("Clipper compara el volumen con lo que suena alrededor. Es una pista para revisar: no reconoce gritos, risas ni buenos clips."
+                                 if m.audio_tracks else "Esta grabación no tiene audio, así que no hay nada que buscar. Puedes añadir segmentos en Revisar y exportar.")
         self.audio_tracks.blockSignals(True)
         self.audio_tracks.clear()
         for track in m.audio_tracks:
-            self.audio_tracks.addItem(f"Pista {track.index} · {track.codec} · {track.channels} canales · {track.sample_rate} Hz · {track.language} {track.title}", track.index)
+            channels = {1: "mono", 2: "estéreo"}.get(track.channels, f"{track.channels} canales")
+            language = "" if track.language == "und" else track.language
+            details = ", ".join(filter(None, (track.title, track.codec, channels, f"{track.sample_rate} Hz", language)))
+            self.audio_tracks.addItem(f"Pista {track.index}: {details}", track.index)
         index = self.audio_tracks.findData(project.audio_index)
         self.audio_tracks.setCurrentIndex(max(0, index) if m.audio_tracks else -1)
         self.audio_tracks.blockSignals(False)
@@ -408,13 +558,19 @@ class MainWindow(QMainWindow):
         self.sensitivity_label.setText(str(project.settings.sensitivity))
         self.start.setMaximum(m.duration)
         self.end.setMaximum(m.duration)
+        self.timeline.setRange(0, min(round(m.duration*1000), 2147483647))
+        self.timeline.setValue(0)
+        # La página del video se muestra antes de cargar la fuente para que exista su superficie.
+        self.pages.setCurrentIndex(1)
+        self.tabs.setCurrentIndex(REVIEW_TAB if project.candidates else SEARCH_TAB)
         if source_changed:
             self.player.setSource(source_url)
+            self.player.pause()  # Muestra el primer fotograma en vez de un cuadro negro.
         self.position_label.setText(f"{timestamp(0)} / {timestamp(m.duration)}")
         self.refresh_table()
         self.dirty = False
-        self.status.setText("Grabación cargada. Busca candidatos o añade un segmento manual.")
-        self.progress.setValue(0)
+        self.say("Proyecto abierto. Elige un candidato para revisarlo." if project.candidates
+                 else "Grabación cargada. Busca candidatos o añade un segmento manual.")
         self._update_enabled()
 
     def settings_changed(self, *args):
@@ -458,10 +614,16 @@ class MainWindow(QMainWindow):
             self.project.audio_index = audio_index
             self.current_id = None
             self.dirty = True
+            self.analyzed = True
             self.refresh_table()
+            self.tabs.setCurrentIndex(REVIEW_TAB)
             self.progress.setValue(100)
-            self.status.setText(f"{len(candidates)} candidatos encontrados. Revisa cada uno; puedes ajustar la sensibilidad.")
+            if candidates:
+                self.say(f"{len(candidates)} candidatos encontrados. Elige uno para revisarlo.", "ok")
+            else:
+                self.say("El análisis terminó sin candidatos. Prueba con más sensibilidad.")
 
+        self.analyze_button.setText("Buscando…")
         self.run_job(action, complete)
 
     def refresh_table(self):
@@ -470,12 +632,19 @@ class MainWindow(QMainWindow):
         candidates = self.project.candidates if self.project else []
         self.table.setRowCount(len(candidates))
         selected_row = None
+        icons = {status: theme.icon(status, color) for status, color in theme.STATUS.items()}
         for row, c in enumerate(candidates):
             values = [(str(c.id), c.id), (timestamp(c.start), c.start), (timestamp(c.end), c.end),
-                      (f"{c.end-c.start:.3f} s", c.end-c.start), (f"{c.score:.1f} / 100", c.score)]
+                      (f"{c.end-c.start:.3f} s", c.end-c.start), (f"{c.score:.1f}", c.score)]
+            color = QColor(theme.STATUS[c.status])
             for col, (text, value) in enumerate(values):
-                self.table.setItem(row, col, NumericItem(text, value))
-            self.table.setItem(row, 5, QTableWidgetItem(c.status))
+                item = NumericItem(text, value)
+                if c.status == "descartado":
+                    item.setForeground(color)
+                self.table.setItem(row, col, item)
+            state = QTableWidgetItem(icons[c.status], c.status.capitalize())
+            state.setForeground(color)
+            self.table.setItem(row, 5, state)
             self.table.setItem(row, 6, QTableWidgetItem(str(c.id)))
             if c.id == self.current_id:
                 selected_row = row
@@ -483,8 +652,23 @@ class MainWindow(QMainWindow):
             self.table.selectRow(selected_row)
         self.table.setSortingEnabled(True)
         self.table.blockSignals(False)
-        self.count.setText(f"CANDIDATOS · {len(candidates)}")
+        accepted = sum(c.status == "aceptado" for c in candidates)
+        self.count.setText(f"{len(candidates)} candidato{'s' * (len(candidates) != 1)}, {accepted} aceptado{'s' * (accepted != 1)}")
+        self.list_empty.setText("No se encontraron cambios claros de volumen. Sube la sensibilidad en Buscar, o añade un segmento manual."
+                                if self.analyzed else "Todavía no hay candidatos. Empieza en Buscar, o añade un segmento manual desde la posición actual del video.")
+        self.list_pages.setCurrentIndex(1 if candidates else 0)
+        self.table.fit_columns()
+        self.trim_changed()
         self._update_enabled()
+
+    def trim_pending(self):
+        c = self.current_candidate()
+        return bool(c and (abs(self.start.value()-c.start) > .0005 or abs(self.end.value()-c.end) > .0005))
+
+    def trim_changed(self, *args):
+        set_flag(self.apply_button, "primary", self.trim_pending())
+        self.timeline.show_candidates(self.project.candidates if self.project else [], self.current_id,
+                                      (self.start.value(), self.end.value()) if self.current_candidate() else None)
 
     def selected_candidates(self):
         ids = {int(self.table.item(index.row(), 6).text()) for index in self.table.selectionModel().selectedRows()}
@@ -505,6 +689,7 @@ class MainWindow(QMainWindow):
             self.player.pause()
             self.player.setPosition(round(c.start*1000))
             self.review_segment = True
+        self.trim_changed()
         self._update_enabled()
 
     def set_status(self, status):
@@ -531,7 +716,7 @@ class MainWindow(QMainWindow):
             self.player.setPosition(round(c.start*1000))
             self.review_segment = True
             self.refresh_table()
-            self.status.setText(f"Candidato {c.id} ajustado: {timestamp(c.start)} → {timestamp(c.end)}")
+            self.say(f"Candidato {c.id} ajustado: de {timestamp(c.start)} a {timestamp(c.end)}.", "ok")
 
     def add_manual(self):
         if not self.project or self.busy():
@@ -546,6 +731,7 @@ class MainWindow(QMainWindow):
         self.end.setValue(c.end)
         self.dirty = True
         self.refresh_table()
+        self.say(f"Segmento manual {c.id} añadido. Ajusta su inicio y su final bajo el video.", "ok")
 
     def toggle_play(self):
         if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
@@ -577,8 +763,7 @@ class MainWindow(QMainWindow):
         candidates = [c for c in self.project.candidates if c.status == "aceptado"] if accepted else self.selected_candidates()
         if not candidates:
             return
-        c = self.current_candidate()
-        if c and (abs(self.start.value()-c.start) > .0005 or abs(self.end.value()-c.end) > .0005):
+        if self.trim_pending():
             QMessageBox.information(self, "Ajustes pendientes", "Pulsa Aplicar para guardar los tiempos editados antes de exportar.")
             return
         folder = QFileDialog.getExistingDirectory(self, "Carpeta de exportación", str(self.root / "exports"))
@@ -613,8 +798,9 @@ class MainWindow(QMainWindow):
 
         def complete(results):
             self.progress.setValue(100)
-            self.status.setText(f"{len(results)} clip(s) exportado(s) en {folder}")
-            QMessageBox.information(self, "Exportación terminada", f"Se exportaron {len(results)} clip(s).\n\n{folder}")
+            done = "1 clip exportado" if len(results) == 1 else f"{len(results)} clips exportados"
+            self.say(f"{done} en {folder}", "ok")
+            QMessageBox.information(self, "Exportación terminada", f"{done}.\n\n{folder}")
 
         self.run_job(action, complete)
 
@@ -640,7 +826,7 @@ class MainWindow(QMainWindow):
             return False
         self.project_path = Path(path)
         self.dirty = False
-        self.status.setText(f"Proyecto guardado: {Path(path).name}")
+        self.say(f"Proyecto guardado: {Path(path).name}", "ok")
         return True
 
     def open_project(self):
@@ -679,8 +865,13 @@ class MainWindow(QMainWindow):
         urls = event.mimeData().urls()
         if not self.busy() and len(urls) == 1 and urls[0].isLocalFile() and Path(urls[0].toLocalFile()).suffix.lower() in (".mp4", ".mkv", ".mov"):
             event.acceptProposedAction()
+            set_flag(self.empty, "over", True)
+
+    def dragLeaveEvent(self, event):
+        set_flag(self.empty, "over", False)
 
     def dropEvent(self, event):
+        set_flag(self.empty, "over", False)
         urls = event.mimeData().urls()
         if urls:
             self.import_media(urls[0].toLocalFile())

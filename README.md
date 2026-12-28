@@ -35,7 +35,9 @@ Si compilas localmente el ejecutable, abre `dist\Clipper-Local\Clipper-Local.exe
 7. Exporta las filas seleccionadas o todos los aceptados. Cada exportación usa un nombre nuevo si ya existe uno igual.
 8. Guarda el proyecto JSON para continuar después. El JSON referencia el video; no lo incluye ni lo modifica. Al abrirlo, si falta la grabación se puede localizar de nuevo. Si cambió su tamaño o fecha, se pide verificar que sea el mismo archivo.
 
-También puedes añadir segmentos **Manual**, incluso en videos sin audio. Un nuevo análisis reemplaza los candidatos existentes sólo después de confirmar y terminar correctamente. Cancelar conserva los candidatos anteriores. Los cambios sin guardar se consultan antes de cerrar o cambiar de grabación.
+Atajos: **K** reproduce o pausa, **J** y **L** mueven 5 segundos, **I** y **O** marcan inicio y final, y **A**, **D** y **P** aceptan, descartan o dejan pendiente la selección. Los controles de búsqueda están en la pestaña **Buscar**; la lista y la exportación, en **Revisar y exportar**. La barra bajo el video muestra los candidatos: el alto es su intensidad y el color su estado.
+
+También puedes añadir segmentos con **Añadir manual**, incluso en videos sin audio. Un nuevo análisis reemplaza los candidatos existentes sólo después de confirmar y terminar correctamente. Cancelar conserva los candidatos anteriores. Los cambios sin guardar se consultan antes de cerrar o cambiar de grabación.
 
 ## Exportación
 
@@ -117,7 +119,7 @@ La música y los efectos del juego pueden provocar falsos positivos. Reacciones 
 
 El motor no depende de servicios externos ni de aceleración GPU. La vista previa también usa decodificación por CPU por defecto: se desactivan los backends de hardware de Qt mediante su configuración documentada. Los trabajos de análisis, sondeo y exportación van en un hilo aparte. Los subprocesos drenan sus salidas y se pueden cancelar incluso si dejan de emitir datos. La interfaz espera la cancelación antes de cerrar, sin abandonar FFmpeg en segundo plano.
 
-Pendiente para versiones futuras: rediseño de la interfaz (jerarquía visual, colocación de controles, flujo de revisión más intuitivo), transcripción local, detección semántica de risas/gritos, separación de voz, clips verticales, subtítulos, efectos, CapCut y análisis por lotes de grabaciones. No están implementados en esta versión. Antes de uso habitual conviene probar tus grabaciones reales de varias horas y comprobar calidad, sincronía y compatibilidad del reproductor en tus códecs habituales.
+Pendiente para versiones futuras: transcripción local, detección semántica de risas/gritos, separación de voz, clips verticales, subtítulos, efectos, CapCut y análisis por lotes de grabaciones. No están implementados en esta versión. Antes de uso habitual conviene probar tus grabaciones reales de varias horas y comprobar calidad, sincronía y compatibilidad del reproductor en tus códecs habituales.
 
 Referencias técnicas: [Qt Multimedia](https://doc.qt.io/qtforpython-6/PySide6/QtMultimedia/QMediaPlayer.html), [configuración de hardware de Qt](https://doc.qt.io/qt-6/advanced-ffmpeg-configuration.html) y [FFmpeg: búsqueda y stream copy](https://www.ffmpeg.org/ffmpeg.html).
 
